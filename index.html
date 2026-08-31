@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Что съесть сегодня — план на день</title>
+<style>
+  :root{
+    --bg:#DCEEFB;
+    --bg-deep:#C3E1F7;
+    --ink:#20242E;
+    --ink-soft:#5B6472;
+    --card:#FFFFFF;
+    --line:#D7E7F3;
+    --accent:#D6455F;
+    --ok:#2E8B57;
+
+    --breakfast-1:#FFD873; --breakfast-2:#F2A93C;
+    --lunch-1:#8FDD9A;     --lunch-2:#39A35B;
+    --dinner-1:#FF9E80;    --dinner-2:#E2593B;
+    --snack-1:#C9A8F5;     --snack-2:#8A5CD1;
+
+    --radius-card:18px;
+    --radius-pill:999px;
+  }
+
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    margin:0;
+    background:linear-gradient(180deg, var(--bg) 0%, var(--bg-deep) 100%);
+    background-attachment:fixed;
+    color:var(--ink);
+    font-family:-apple-system,"Segoe UI",system-ui,Roboto,sans-serif;
+    line-height:1.45;
+    -webkit-font-smoothing:antialiased;
+  }
+  @media (prefers-reduced-motion:no-preference){
+    .card{transition:transform .2s ease, box-shadow .2s ease;}
+    .pick-btn{transition:background .18s ease, color .18s ease, transform .18s ease;}
+  }
+
+  h1,h2,h3,.display{
+    font-family:ui-rounded,"SF Pro Rounded","Segoe UI Rounded",-apple-system,system-ui,sans-serif;
+    font-weight:800;
+    margin:0;
+  }
+
+  .wrap{max-width:640px; margin:0 auto; padding:0 14px 150px;}
+
+  header.top{
+    position:sticky; top:0; z-index:20;
+    background:linear-gradient(180deg, var(--bg) 78%, rgba(220,238,251,0));
+    padding:18px 14px 10px;
+  }
+  header.top .inner{max-width:640px; margin:0 auto;}
+  .eyebrow-free-title{font-size:25px; letter-spacing:-0.02em;}
+  .subtitle{color:var(--ink-soft); font-size:14px; margin-top:4px; max-width:46ch;}
+
+  section.meal{margin-top:26px;}
+  .meal-head{
+    display:flex; align-items:baseline; justify-content:space-between;
+    gap:10px; margin-bottom:10px; padding:0 2px;
+  }
+  .meal-head h2{font-size:18px;}
+  .meal-head .count{font-size:12.5px; color:var(--ink-soft);}
+
+  .row{
+    display:flex; flex-direction:column; gap:10px;
+  }
+
+  /* компактная карточка-строка: фото слева, контент справа */
+  .card{
+    background:var(--card);
+    border-radius:var(--radius-card);
+    border:1px solid var(--line);
+    overflow:hidden;
+    box-shadow:0 1px 2px rgba(20,40,60,.04);
+  }
+  .card.selected{
+    border-color:var(--ok);
+    box-shadow:0 0 0 2px var(--ok) inset, 0 8px 18px -10px rgba(46,139,87,.4);
+  }
+
+  .card-main{
+    display:flex; gap:12px; padding:10px;
+  }
+
+  .thumb{
+    position:relative;
+    flex:0 0 auto;
+    width:104px; height:104px;
+    border-radius:14px;
+    overflow:hidden;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .thumb .emoji{position:relative; z-index:2; font-size:42px; filter:drop-shadow(0 3px 5px rgba(0,0,0,.25));}
+  .thumb .sheen{
+    position:absolute; top:-30%; left:-20%; width:75%; height:75%;
+    background:radial-gradient(circle, rgba(255,255,255,.85) 0%, rgba(255,255,255,0) 70%);
+    z-index:1; pointer-events:none;
+  }
+  .thumb .vignette{
+    position:absolute; inset:0; z-index:1; pointer-events:none;
+    box-shadow:inset 0 -14px 22px rgba(0,0,0,.22), inset 0 10px 16px rgba(255,255,255,.18);
+  }
+
+  .card[data-meal="breakfast"] .thumb{background:radial-gradient(circle at 32% 28%, var(--breakfast-1), var(--breakfast-2) 75%);}
+  .card[data-meal="lunch"] .thumb{background:radial-gradient(circle at 32% 28%, var(--lunch-1), var(--lunch-2) 75%);}
+  .card[data-meal="dinner"] .thumb{background:radial-gradient(circle at 32% 28%, var(--dinner-1), var(--dinner-2) 75%);}
+  .card[data-meal="snack"] .thumb{background:radial-gradient(circle at 32% 28%, var(--snack-1), var(--snack-2) 75%);}
+
+  .content{flex:1; min-width:0; display:flex; flex-direction:column; gap:6px;}
+  .content-top{display:flex; align-items:flex-start; justify-content:space-between; gap:8px;}
+  .dish-name{font-size:15px; line-height:1.25;}
+  .dish-desc{font-size:12.5px; color:var(--ink-soft); margin:0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;}
+
+  .kbju-line{
+    display:flex; flex-wrap:wrap; gap:5px;
+  }
+  .kbju-line .stat{
+    font-size:11px; font-weight:700; color:var(--ink);
+    background:var(--bg); border-radius:8px; padding:3px 7px;
+  }
+  .kbju-line .stat .lbl{font-weight:500; color:var(--ink-soft);}
+
+  .pick-btn{
+    flex:0 0 auto;
+    border:none; border-radius:var(--radius-pill);
+    padding:7px 12px;
+    font-size:12.5px; font-weight:700;
+    background:var(--ink); color:#fff;
+    cursor:pointer;
+    white-space:nowrap;
+  }
+  .pick-btn:active{transform:scale(.96);}
+  .card.selected .pick-btn{background:var(--ok);}
+
+  details.recipe{border-top:1px dashed var(--line);}
+  details.recipe summary{
+    list-style:none; cursor:pointer;
+    font-size:12.5px; font-weight:700;
+    color:var(--ink-soft);
+    padding:8px 12px;
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  details.recipe summary::-webkit-details-marker{display:none;}
+  details.recipe summary .chev{transition:transform .2s ease; font-size:11px;}
+  details.recipe[open] summary .chev{transform:rotate(180deg);}
+  details.recipe[open] summary{color:var(--ink);}
+
+  .recipe-body{font-size:13px; padding:0 14px 14px;}
+  .recipe-body h4{font-size:11.5px; margin:6px 0 4px; color:var(--ink-soft); font-weight:700;}
+  .recipe-body ul, .recipe-body ol{margin:0; padding-left:18px; display:flex; flex-direction:column; gap:4px;}
+
+  .summary{
+    position:fixed; left:0; right:0; bottom:0; z-index:30;
+    background:var(--card);
+    border-top:1px solid var(--line);
+    box-shadow:0 -8px 24px rgba(20,40,60,.08);
+    padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+  }
+  .summary-inner{max-width:640px; margin:0 auto;}
+  .summary-top{display:flex; align-items:center; justify-content:space-between; gap:10px;}
+  .summary-total{display:flex; align-items:baseline; gap:6px;}
+  .summary-total .n{font-size:22px; font-weight:800;}
+  .summary-total .u{font-size:12.5px; color:var(--ink-soft);}
+  .summary-mini{display:flex; gap:10px; font-size:12px; color:var(--ink-soft);}
+  .summary-mini b{color:var(--ink);}
+  .reset-link{
+    border:none; background:none; color:var(--accent);
+    font-size:13px; font-weight:700; cursor:pointer; padding:6px 0 0;
+  }
+  .summary-chips{
+    display:flex; gap:6px; overflow-x:auto; margin-top:8px; padding-bottom:2px;
+  }
+  .chip{
+    flex:0 0 auto; font-size:12px; background:var(--bg);
+    border-radius:99px; padding:5px 10px; color:var(--ink-soft);
+    display:flex; align-items:center; gap:5px;
+  }
+  .chip b{color:var(--ink);}
+  .empty-hint{font-size:12.5px; color:var(--ink-soft); margin-top:8px;}
+
+  footer.note{
+    margin-top:30px; padding:0 2px; font-size:12px; color:var(--ink-soft);
+  }
+
+  @media (min-width:560px){
+    .thumb{width:120px; height:120px;}
+    .dish-name{font-size:16px;}
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="inner">
+    <h1 class="eyebrow-free-title">Что съесть сегодня</h1>
+    <p class="subtitle">Выберите по одному блюду на завтрак, обед, ужин и перекус из пяти вариантов — калории и БЖУ посчитаются сами.</p>
+  </div>
+</header>
+
+<div class="wrap" id="wrap"></div>
+
+<div class="summary" id="summary">
+  <div class="summary-inner">
+    <div class="summary-top">
+      <div>
+        <div class="summary-total"><span class="n" id="totalKcal">0</span><span class="u">ккал за день</span></div>
+        <div class="summary-mini">
+          <span>Б <b id="totalP">0</b> г</span>
+          <span>Ж <b id="totalF">0</b> г</span>
+          <span>У <b id="totalC">0</b> г</span>
+        </div>
+      </div>
+      <button class="reset-link" id="resetBtn" type="button">Сбросить</button>
+    </div>
+    <div class="summary-chips" id="chips"></div>
+    <p class="empty-hint" id="emptyHint">Пока ничего не выбрано — начните с завтрака 🌤️</p>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const MEALS = [
+    {id:"breakfast", title:"Завтрак", icon:"🌤️"},
+    {id:"lunch", title:"Обед", icon:"☀️"},
+    {id:"dinner", title:"Ужин", icon:"🌙"},
+    {id:"snack", title:"Перекус", icon:"🍃"}
+  ];
+
+  const DISHES = [
+    // ЗАВТРАК
+    {id:"oat", meal:"breakfast", emoji:"🥣", name:"Овсянка с бананом и орехами",
+      desc:"Тёплая каша с карамельными нотками банана и хрустом орехов.",
+      kcal:380, p:12, f:14, c:52,
+      ingredients:["Овсяные хлопья — 60 г","Молоко или вода — 250 мл","Банан — 1 шт.","Грецкие орехи — 15 г","Мёд — 1 ч. л.","Щепотка корицы"],
+      steps:["Залейте хлопья молоком или водой и варите на медленном огне 5–7 минут, помешивая.","Нарежьте банан кружочками, орехи слегка раздробите.","Переложите кашу в миску, сверху выложите банан и орехи.","Полейте мёдом и посыпьте корицей."]},
+    {id:"omelet", meal:"breakfast", emoji:"🍳", name:"Омлет с овощами и сыром",
+      desc:"Пышный омлет с болгарским перцем, шпинатом и лёгкой сырной корочкой.",
+      kcal:320, p:22, f:22, c:8,
+      ingredients:["Яйца — 3 шт.","Молоко — 30 мл","Болгарский перец — 40 г","Шпинат — горсть","Сыр твёрдый — 20 г","Соль, перец — по вкусу"],
+      steps:["Взбейте яйца с молоком, посолите и поперчите.","Обжарьте нарезанный перец на сковороде 2 минуты, добавьте шпинат.","Влейте яичную смесь, готовьте на среднем огне под крышкой 4–5 минут.","Посыпьте тёртым сыром и дайте ему растопиться."]},
+    {id:"cheesecakes", meal:"breakfast", emoji:"🥞", name:"Творожные сырники с ягодами",
+      desc:"Нежные сырники с золотистой корочкой и свежими ягодами сверху.",
+      kcal:350, p:24, f:12, c:36,
+      ingredients:["Творог — 200 г","Яйцо — 1 шт.","Мука — 3 ст. л.","Сахар — 1 ст. л.","Ягоды — 60 г","Масло для жарки"],
+      steps:["Смешайте творог, яйцо, муку и сахар до однородности.","Сформируйте небольшие лепёшки.","Обжарьте на среднем огне по 3 минуты с каждой стороны.","Подавайте с ягодами."]},
+    {id:"granola", meal:"breakfast", emoji:"🫐", name:"Гранола с йогуртом и ягодами",
+      desc:"Хрустящие слои гранолы и кремовый йогурт со свежими ягодами.",
+      kcal:340, p:14, f:12, c:44,
+      ingredients:["Гранола — 50 г","Йогурт натуральный — 150 г","Ягоды — 50 г","Мёд — 1 ч. л."],
+      steps:["Выложите йогурт в стакан или пиалу.","Добавьте гранолу слоем.","Сверху выложите ягоды.","Полейте мёдом перед подачей."]},
+    {id:"avocado-toast", meal:"breakfast", emoji:"🥑", name:"Тост с авокадо и яйцом пашот",
+      desc:"Хрустящий тост, нежное пюре авокадо и мягкое яйцо с жидким желтком.",
+      kcal:360, p:16, f:22, c:26,
+      ingredients:["Цельнозерновой хлеб — 2 ломтика","Авокадо — 1 шт.","Яйцо — 1 шт.","Лимонный сок — немного","Соль, перец, хлопья чили — по вкусу"],
+      steps:["Подсушите хлеб в тостере.","Разомните авокадо вилкой, сбрызните лимонным соком, посолите.","Сварите яйцо пашот в кипящей подкисленной воде 3 минуты.","Выложите авокадо на тост, сверху — яйцо, посыпьте перцем и чили."]},
+
+    // ОБЕД
+    {id:"chicken-buckwheat", meal:"lunch", emoji:"🍗", name:"Куриная грудка с гречкой и овощами",
+      desc:"Сытная классика: сочная курица, рассыпчатая гречка и хрустящие овощи.",
+      kcal:480, p:40, f:12, c:52,
+      ingredients:["Куриная грудка — 150 г","Гречка — 70 г (сухая)","Морковь — 1 шт.","Брокколи — 100 г","Оливковое масло — 1 ст. л.","Специи по вкусу"],
+      steps:["Отварите гречку согласно инструкции на упаковке.","Нарежьте курицу кусочками, обжарьте на масле 8–10 минут со специями.","Отдельно потушите морковь и брокколи 5 минут.","Подавайте курицу с гречкой и овощами."]},
+    {id:"pasta-turkey", meal:"lunch", emoji:"🍝", name:"Паста с индейкой в томатном соусе",
+      desc:"Домашняя паста с нежным фаршем индейки и ароматным томатным соусом.",
+      kcal:520, p:32, f:14, c:64,
+      ingredients:["Паста — 80 г (сухая)","Фарш индейки — 120 г","Томаты в собственном соку — 150 г","Лук — 0,5 шт.","Чеснок — 1 зубчик","Базилик, соль, перец"],
+      steps:["Отварите пасту до состояния аль денте.","Обжарьте лук и чеснок, добавьте фарш, готовьте 6–7 минут.","Влейте томаты, тушите соус 10 минут, приправьте базиликом.","Смешайте пасту с соусом."]},
+    {id:"quinoa-salmon", meal:"lunch", emoji:"🥗", name:"Тёплый салат с киноа и лососем",
+      desc:"Лёгкий и питательный салат с зерном киноа и кусочками лосося.",
+      kcal:460, p:30, f:22, c:38,
+      ingredients:["Киноа — 60 г (сухая)","Лосось — 100 г","Огурец — 1 шт.","Листья салата — горсть","Лимонный сок — 1 ст. л.","Оливковое масло — 1 ст. л."],
+      steps:["Отварите киноа 12–15 минут, остудите.","Обжарьте или запеките лосось 8–10 минут.","Нарежьте огурец, порвите листья салата.","Смешайте все ингредиенты, заправьте лимоном и маслом."]},
+    {id:"pilaf", meal:"lunch", emoji:"🍚", name:"Плов с курицей и овощами",
+      desc:"Ароматный рассыпчатый плов с мягкой курицей и специями.",
+      kcal:520, p:28, f:16, c:62,
+      ingredients:["Рис — 70 г (сухой)","Куриное бедро — 120 г","Морковь — 1 шт.","Лук — 0,5 шт.","Специи для плова","Растительное масло — 1 ст. л."],
+      steps:["Обжарьте курицу с луком и морковью 8 минут.","Добавьте специи, перемешайте.","Всыпьте промытый рис, залейте водой на 1,5 см выше уровня риса.","Готовьте под крышкой на медленном огне 20 минут."]},
+    {id:"lentil-soup", meal:"lunch", emoji:"🍜", name:"Крем-суп из чечевицы с гренками",
+      desc:"Бархатистый суп-пюре с чечевицей и хрустящими домашними гренками.",
+      kcal:380, p:20, f:10, c:50,
+      ingredients:["Чечевица красная — 80 г","Морковь — 1 шт.","Лук — 0,5 шт.","Бульон или вода — 400 мл","Хлеб для гренок — 30 г","Оливковое масло — 1 ст. л."],
+      steps:["Обжарьте лук и морковь на масле 3 минуты.","Добавьте чечевицу и бульон, варите 15–18 минут до мягкости.","Пробейте блендером до однородности.","Подавайте с домашними гренками."]},
+
+    // УЖИН
+    {id:"baked-fish", meal:"dinner", emoji:"🐟", name:"Запечённая рыба с овощами",
+      desc:"Лёгкий ужин: сочное филе рыбы и овощи, запечённые в один противень.",
+      kcal:380, p:34, f:16, c:22,
+      ingredients:["Филе белой рыбы — 150 г","Цукини — 100 г","Помидоры черри — 80 г","Оливковое масло — 1 ст. л.","Лимон — 2 дольки","Соль, травы"],
+      steps:["Разогрейте духовку до 200°C.","Выложите рыбу и нарезанные овощи на противень, сбрызните маслом.","Приправьте солью и травами, добавьте лимон.","Запекайте 18–20 минут."]},
+    {id:"beef-broccoli", meal:"dinner", emoji:"🥩", name:"Тушёная говядина с брокколи",
+      desc:"Мягкая говядина, томлённая с соевым соусом и хрустящей брокколи.",
+      kcal:420, p:36, f:20, c:18,
+      ingredients:["Говядина — 150 г","Брокколи — 120 г","Соевый соус — 1 ст. л.","Чеснок — 1 зубчик","Имбирь — по вкусу","Растительное масло — 1 ст. л."],
+      steps:["Нарежьте говядину тонкими полосками.","Обжарьте на сильном огне 3–4 минуты с чесноком и имбирём.","Добавьте брокколи и соевый соус, тушите под крышкой 8 минут.","Подавайте горячим."]},
+    {id:"cream-soup", meal:"dinner", emoji:"🍲", name:"Овощной крем-суп с курицей",
+      desc:"Обволакивающий тёплый суп-пюре — то, что нужно прохладным вечером.",
+      kcal:300, p:22, f:10, c:28,
+      ingredients:["Куриное филе — 100 г","Тыква или морковь — 150 г","Картофель — 1 шт.","Лук — 0,5 шт.","Бульон — 300 мл","Сливки 10% — 30 мл"],
+      steps:["Отварите курицу и нарежьте кубиками.","Отварите овощи в бульоне до мягкости, 15 минут.","Пробейте овощи блендером с частью бульона и сливками.","Добавьте курицу, прогрейте суп ещё пару минут."]},
+    {id:"chicken-cutlets", meal:"dinner", emoji:"🍖", name:"Куриные котлеты с овощным пюре",
+      desc:"Сочные домашние котлеты с нежным картофельным пюре.",
+      kcal:400, p:34, f:16, c:26,
+      ingredients:["Куриный фарш — 150 г","Лук — 0,3 шт.","Яйцо — 1 маленькое","Картофель — 150 г","Молоко — 30 мл","Соль, специи"],
+      steps:["Смешайте фарш с луком, яйцом и специями, сформируйте котлеты.","Обжарьте или запеките 15 минут.","Отварите картофель и разомните с молоком в пюре.","Подавайте котлеты с пюре."]},
+    {id:"turkey-steak", meal:"dinner", emoji:"🦃", name:"Стейк из индейки с киноа и шпинатом",
+      desc:"Нежное филе индейки на подушке из киноа с обжаренным шпинатом.",
+      kcal:440, p:38, f:18, c:30,
+      ingredients:["Филе индейки — 150 г","Киноа — 50 г (сухая)","Шпинат — 80 г","Чеснок — 1 зубчик","Оливковое масло — 1 ст. л."],
+      steps:["Отварите киноа 12–15 минут.","Обжарьте филе индейки по 5 минут с каждой стороны.","На отдельной сковороде быстро обжарьте шпинат с чесноком.","Подавайте стейк с киноа и шпинатом."]},
+
+    // ПЕРЕКУС
+    {id:"apple-almond", meal:"snack", emoji:"🍎", name:"Яблоко с миндальной пастой",
+      desc:"Хрустящее яблоко и бархатистая миндальная паста — быстрый и честный перекус.",
+      kcal:180, p:5, f:11, c:17,
+      ingredients:["Яблоко — 1 шт.","Миндальная паста — 15 г"],
+      steps:["Нарежьте яблоко дольками.","Подавайте с миндальной пастой для макания."]},
+    {id:"yogurt-berries", meal:"snack", emoji:"🍯", name:"Греческий йогурт с ягодами и мёдом",
+      desc:"Плотный йогурт с кислинкой ягод и лёгкой сладостью мёда.",
+      kcal:210, p:14, f:6, c:26,
+      ingredients:["Греческий йогурт — 150 г","Ягоды свежие или замороженные — 60 г","Мёд — 1 ч. л."],
+      steps:["Выложите йогурт в пиалу.","Добавьте ягоды сверху.","Полейте мёдом перед подачей."]},
+    {id:"smoothie", meal:"snack", emoji:"🥤", name:"Ягодный смузи",
+      desc:"Освежающий смузи насыщенного цвета — заряд бодрости за пару минут.",
+      kcal:190, p:8, f:4, c:30,
+      ingredients:["Замороженные ягоды — 150 г","Йогурт или молоко — 150 мл","Мёд — 1 ч. л. (по желанию)"],
+      steps:["Сложите все ингредиенты в блендер.","Взбейте до однородности 1–2 минуты.","Перелейте в стакан и подавайте сразу."]},
+    {id:"hummus", meal:"snack", emoji:"🥕", name:"Хумус с овощными палочками",
+      desc:"Кремовый хумус и хрустящие овощи — сытно и легко одновременно.",
+      kcal:200, p:7, f:11, c:18,
+      ingredients:["Хумус — 60 г","Морковь — 1 шт.","Огурец — 1 шт.","Сельдерей — по желанию"],
+      steps:["Нарежьте овощи длинными палочками.","Подавайте с хумусом для макания."]},
+    {id:"nuts-dried", meal:"snack", emoji:"🥜", name:"Горсть орехов с сухофруктами",
+      desc:"Компактный перекус без готовки — просто, вкусно и с собой.",
+      kcal:220, p:6, f:15, c:17,
+      ingredients:["Смесь орехов — 20 г","Курага — 15 г","Изюм — 15 г"],
+      steps:["Смешайте орехи и сухофрукты в небольшой миске.","Готово к перекусу в любое время."]}
+  ];
+
+  const state = {};
+  MEALS.forEach(m => state[m.id] = null);
+
+  const wrap = document.getElementById("wrap");
+
+  function cardTemplate(dish){
+    return `
+    <article class="card" data-meal="${dish.meal}" data-id="${dish.id}">
+      <div class="card-main">
+        <div class="thumb">
+          <span class="sheen"></span>
+          <span class="vignette"></span>
+          <span class="emoji">${dish.emoji}</span>
+        </div>
+        <div class="content">
+          <div class="content-top">
+            <h3 class="dish-name">${dish.name}</h3>
+            <button class="pick-btn" type="button" data-action="pick" aria-pressed="false">Выбрать</button>
+          </div>
+          <p class="dish-desc">${dish.desc}</p>
+          <div class="kbju-line">
+            <span class="stat">${dish.kcal} <span class="lbl">ккал</span></span>
+            <span class="stat">Б ${dish.p} <span class="lbl">г</span></span>
+            <span class="stat">Ж ${dish.f} <span class="lbl">г</span></span>
+            <span class="stat">У ${dish.c} <span class="lbl">г</span></span>
+          </div>
+        </div>
+      </div>
+      <details class="recipe">
+        <summary>Рецепт<span class="chev">⌄</span></summary>
+        <div class="recipe-body">
+          <h4>Понадобится</h4>
+          <ul>${dish.ingredients.map(i => `<li>${i}</li>`).join("")}</ul>
+          <h4>Как готовить</h4>
+          <ol>${dish.steps.map(s => `<li>${s}</li>`).join("")}</ol>
+        </div>
+      </details>
+    </article>`;
+  }
+
+  function render(){
+    wrap.innerHTML = MEALS.map(meal => {
+      const dishes = DISHES.filter(d => d.meal === meal.id);
+      return `
+      <section class="meal" id="section-${meal.id}">
+        <div class="meal-head">
+          <h2>${meal.icon} ${meal.title}</h2>
+          <span class="count">${dishes.length} вариантов на выбор</span>
+        </div>
+        <div class="row">
+          ${dishes.map(d => cardTemplate(d)).join("")}
+        </div>
+      </section>`;
+    }).join("") + `
+      <footer class="note">Значения КБЖУ приведены на порцию и могут немного отличаться в зависимости от точных пропорций продуктов.</footer>
+    `;
+  }
+
+  function findDish(id){ return DISHES.find(d => d.id === id); }
+
+  function updateSummary(){
+    let kcal=0,p=0,f=0,c=0;
+    const chosen = [];
+    MEALS.forEach(m => {
+      const id = state[m.id];
+      if(id){
+        const d = findDish(id);
+        kcal += d.kcal; p += d.p; f += d.f; c += d.c;
+        chosen.push({meal:m, dish:d});
+      }
+    });
+    document.getElementById("totalKcal").textContent = kcal;
+    document.getElementById("totalP").textContent = p;
+    document.getElementById("totalF").textContent = f;
+    document.getElementById("totalC").textContent = c;
+
+    const chipsEl = document.getElementById("chips");
+    const hintEl = document.getElementById("emptyHint");
+    if(chosen.length === 0){
+      chipsEl.innerHTML = "";
+      hintEl.style.display = "block";
+    } else {
+      hintEl.style.display = "none";
+      chipsEl.innerHTML = chosen.map(({meal,dish}) =>
+        `<span class="chip">${meal.icon} <b>${dish.name}</b></span>`
+      ).join("");
+    }
+  }
+
+  function setSelection(dishId, mealId, selected){
+    state[mealId] = selected ? dishId : null;
+
+    document.querySelectorAll(`.card[data-meal="${mealId}"]`).forEach(card => {
+      const isThis = card.getAttribute("data-id") === dishId;
+      const nowSelected = selected && isThis;
+      card.classList.toggle("selected", nowSelected);
+      const btn = card.querySelector('[data-action="pick"]');
+      btn.setAttribute("aria-pressed", nowSelected ? "true" : "false");
+      btn.textContent = nowSelected ? "Выбрано ✓" : "Выбрать";
+    });
+
+    updateSummary();
+  }
+
+  wrap.addEventListener("click", function(e){
+    const btn = e.target.closest('[data-action="pick"]');
+    if(!btn) return;
+    const card = btn.closest(".card");
+    const dishId = card.getAttribute("data-id");
+    const mealId = card.getAttribute("data-meal");
+    const alreadySelected = state[mealId] === dishId;
+    setSelection(dishId, mealId, !alreadySelected);
+  });
+
+  document.getElementById("resetBtn").addEventListener("click", function(){
+    MEALS.forEach(m => setSelection(null, m.id, false));
+  });
+
+  render();
+  updateSummary();
+})();
+</script>
+
+</body>
+</html>
